@@ -22,7 +22,7 @@ const releaseBase = "https://github.com/" + repo + "/releases/download/"
 const latestAPI = "https://api.github.com/repos/" + repo + "/releases/latest"
 const manager = "/usr/libexec/rpcd/tsubasa"
 
-var appVersion = "0.5.1-1" // build.py sets the opkg version and this value together.
+var appVersion = "0.5.3-1" // build.py sets the opkg version and this value together.
 var appPattern = regexp.MustCompile(`^([0-9]{1,8})\.([0-9]{1,8})\.([0-9]{1,8})-([0-9]{1,9})$`)
 var releaseDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
@@ -73,7 +73,7 @@ func parseRelease(data []byte) (appRelease, error) {
 			URL                 string `json:"browser_download_url"`
 		}
 	}
-	bad := errors.New("GitHub Release 没有可验证的 x86_64 LuCI 管理包")
+	bad := errors.New("GitHub Release 没有可验证的 " + packageArch + " LuCI 管理包")
 	if json.Unmarshal(data, &r) != nil || r.Draft || r.Prerelease || !strings.HasPrefix(r.Tag, "luci-v") {
 		return appRelease{}, bad
 	}
@@ -81,7 +81,7 @@ func parseRelease(data []byte) (appRelease, error) {
 	if !appPattern.MatchString(v) {
 		return appRelease{}, bad
 	}
-	name := "luci-app-tsubasa_" + v + "_x86_64.ipk"
+	name := "luci-app-tsubasa_" + v + "_" + packageArch + ".ipk"
 	for _, a := range r.Assets {
 		if a.Name == name && a.URL == releaseBase+r.Tag+"/"+name && a.State == "uploaded" && a.Size > 0 && a.Size <= coreLimit && releaseDigest.MatchString(a.Digest) {
 			return appRelease{v, name, strings.TrimPrefix(a.Digest, "sha256:")}, nil

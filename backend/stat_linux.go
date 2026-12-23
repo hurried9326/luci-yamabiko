@@ -8,6 +8,8 @@ import (
 	"syscall"
 )
 
+const coreOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK | syscall.O_NOCTTY
+
 func fileStamp(path string) (string, bool) {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {

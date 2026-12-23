@@ -39,9 +39,45 @@ const clock = () => new Date().toTimeString().slice(0, 8);
 const NODE_KEYS = new Set(['link', 'host', 'port', 'password', 'listen']);
 const TRANSPORT_KEYS = new Set(['transport', 'sni', 'obfs', 'paths', 'fec', 'tcp', 'udp']);
 const setClass = (el, cls) => el.setAttribute('class', cls);
+const ICONS = {
+	plane: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>',
+	cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+	plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+	globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/>',
+	layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+	home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/>',
+	list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+	server: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/>',
+	sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+	shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+	activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+	refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/>',
+	pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+	play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+	search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+	pkg: '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>'
+};
 
-function button(label, fn, style) {
-	return E('button', { 'type': 'button', 'class': 'btn cbi-button ' + (style || ''), 'click': fn }, text(label));
+function icon(name, size = 15) {
+	if (typeof document.createElementNS !== 'function') return E('span', { 'class': 'ts-ico', 'aria-hidden': 'true' });
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.setAttribute('class', 'ts-ico');
+	svg.setAttribute('width', String(size));
+	svg.setAttribute('height', String(size));
+	svg.setAttribute('viewBox', '0 0 24 24');
+	svg.setAttribute('fill', 'none');
+	svg.setAttribute('stroke', 'currentColor');
+	svg.setAttribute('stroke-width', '1.9');
+	svg.setAttribute('stroke-linecap', 'round');
+	svg.setAttribute('stroke-linejoin', 'round');
+	svg.setAttribute('aria-hidden', 'true');
+	svg.innerHTML = ICONS[name] || '';
+	return svg;
+}
+
+function button(label, fn, style, iconName) {
+	const children = iconName ? [icon(iconName, 14), text(label)] : [text(label)];
+	return E('button', { 'type': 'button', 'class': 'btn cbi-button ' + (style || ''), 'click': fn }, children);
 }
 
 function actions(...buttons) {
@@ -109,12 +145,20 @@ return view.extend({
 		let updateSelection, draftDirty = false, activeTab = 0;
 		let metricsKey, overviewKey, diagKey, dirtyOverview = true, dirtyDiag = true, lastCounters = '', lastStale = false, lastLinkStopped = false;
 		let resetPasswordPeek;
-		const metricSlots = Array.from({ length: 4 }, () => {
+		const coreBadgeText = E('span', {}, text(initial.version || '未安装'));
+		const coreBadge = E('span', { 'class': 'ts-ver-pill ts-ver-core' }, [icon('cpu', 12), coreBadgeText]);
+		const appBadge = E('span', { 'class': 'ts-ver-pill' }, [icon('pkg', 12), text(writable ? 'LuCI ' + (initial.appVersion || '') : '只读模式')]);
+		const metricIcons = ['cpu', 'plug', 'globe', 'layers'];
+		const metricSlots = Array.from({ length: 4 }, (_, i) => {
 			const label = E('small');
 			const value = E('strong');
-			const card = E('div', { 'class': 'ts-card' }, [label, value]);
+			const card = E('div', { 'class': 'ts-card' }, [
+				E('div', { 'class': 'ts-card-head' }, [label, E('span', { 'class': 'ts-card-ico' }, icon(metricIcons[i], 16))]),
+				value
+			]);
 			return { card, label, value };
 		});
+		let lastCoreVer = initial.version || '未安装';
 		const metrics = E('div', { 'class': 'ts-metrics' }, metricSlots.map(s => s.card));
 		const overview = E('div', { 'class': 'ts-page' });
 		const diagnostics = E('div', { 'class': 'ts-page' });
@@ -349,6 +393,11 @@ return view.extend({
 			captured = new Date().toISOString();
 			sync.textContent = '更新于 ' + clock();
 			updateSyncClass();
+			const nextCoreVer = s.version || '未安装';
+			if (nextCoreVer !== lastCoreVer) {
+				lastCoreVer = nextCoreVer;
+				coreBadgeText.textContent = nextCoreVer;
+			}
 			const { process, ...rest } = s;
 			const stats = [];
 			if (process && Number.isFinite(process.rssKiB)) stats.push('常驻内存 ' + (process.rssKiB / 1024).toFixed(1) + ' MiB');
@@ -749,7 +798,11 @@ return view.extend({
 			draw();
 			const top = [E('div', { 'class': 'ts-toolbar' }, [heading('节点库'), actions(...shortcuts)]), summary];
 			if (book.linked || latest.linked) top.push(note('已联动 OpenClash。请先切回其他策略并停止 Tsubasa，再选择新端点。'));
-			if (nodes.length) top.push(E('div', { 'class': 'ts-filter' }, [E('div', { 'class': 'ts-sources' }, filters), search, count]));
+			if (nodes.length) top.push(E('div', { 'class': 'ts-filter' }, [
+				E('div', { 'class': 'ts-sources' }, filters),
+				E('div', { 'class': 'ts-search-wrap' }, [icon('search', 14), search]),
+				count
+			]));
 			top.push(grid, E('small', { 'class': 'ts-capacity' }, text('手动 ' + (nodes.length - remote) + ' / 32　·　订阅 ' + remote + ' / 48')));
 			const sub = [heading('HTTPS 订阅'), note(book.subscribed ? '上次更新：' + new Date(book.updated).toLocaleString() : '未添加订阅。支持每行一个 tsubasa:// 链接，或整份列表的 Base64 编码。')];
 			if (writable) {
@@ -764,8 +817,11 @@ return view.extend({
 				const buttons = [button(book.subscribed ? '更换订阅' : '添加订阅', () => syncSub(false))];
 				if (book.subscribed) buttons.push(button('更新订阅', () => syncSub(true), 'cbi-button-apply'),
 					button('移除订阅', () => confirmAction('移除订阅？', warn('删除订阅链接和订阅节点，保留手动节点与当前保存值。'), '确认移除订阅', () => editLibrary(book, 'clear'))));
-				sub.push(E('div', { 'class': 'ts-field' }, [E('label', { 'for': 'ts-subscription' }, text('订阅链接')), subscription]),
-					note('只接受公网 HTTPS（443），不跟随跳转。跳过其他协议的节点。无可用节点或 Tsubasa 链接格式错误时保留原列表。'), actions(...buttons));
+				sub.push(E('form', { 'autocomplete': 'off', 'submit': e => e.preventDefault?.() }, [
+					E('div', { 'class': 'ts-field' }, [E('label', { 'for': 'ts-subscription' }, text('订阅链接')), subscription]),
+					note('只接受公网 HTTPS（443），不跟随跳转。跳过其他协议的节点。无可用节点或 Tsubasa 链接格式错误时保留原列表。'),
+					actions(...buttons)
+				]));
 				subscription.onkeydown = e => { if (e.key === 'Enter' && subscription.value.trim()) { e.preventDefault?.(); syncSub(false); } };
 			}
 			libraryPage.replaceChildren(section(...top), section(...sub));
@@ -857,7 +913,7 @@ return view.extend({
 				const controls = [button('重新检查', () => refreshCore(info.target)), button('返回概览', () => select(0))];
 				if (writable && info.ready) controls.unshift(button(info.downgrade ? '回退内核' : '一键升级', () => switchCore(info, false), 'cbi-button-apply'));
 				else if (writable && info.available && info.missing?.length) controls.unshift(button('预下载配套包', () => switchCore(info, true)));
-				const details = [['当前版本', info.current || '未安装'], ['平台', 'OpenWrt · x86_64']];
+				const details = [['当前版本', info.current || '未安装'], ['平台', 'OpenWrt · ' + (info.architecture || '未知架构')]];
 				if (info.target) details.push([info.downgrade ? '可回退至' : '目标版本', info.target], ['缺少的 IPK', info.missing?.join('、') || '无']);
 				const choices = (info.versions || []).filter(v => v !== info.current).reverse();
 				const picker = E('select', { id: 'ts-core-version', change: e => refreshCore(e.target.value) },
@@ -867,7 +923,7 @@ return view.extend({
 					section(heading('yamabiko 内核'), rows(details),
 						...(choices.length ? [E('div', { 'class': 'ts-field' }, [E('label', { 'for': 'ts-core-version' }, text('切换版本')), picker])] : []),
 						(info.ready || (!info.target && choices.length) ? note : warn)(info.message), actions(...controls)),
-					section(heading('在线升级与回退'), note('仅接受配套的 x86_64 IPK。优先复用已校验的缓存，缺包时从发布源、opkg HTTPS 源或本项目 GitHub Release 下载。'),
+					section(heading('在线升级与回退'), note('仅接受与管理包架构匹配的 IPK。优先复用已校验的缓存，缺包时从发布源、opkg HTTPS 源或本项目 GitHub Release 下载。'),
 						warn('310 系列与 301.01、300 和旧版服务端不互通。切换前务必确认 VPS 版本。'),
 						note('升级前请切回其他策略，在概览停止客户端，再重新检查。仅更新客户端，不修改服务端或 OpenClash。'),
 						note('缓存随路由器重启清除。若没有配套 IPK，不会安装其他格式的文件。'))
@@ -879,7 +935,7 @@ return view.extend({
 
 		const defaults = [['', '核心默认']];
 		const toggle = defaults.concat([['true', '开启'], ['false', '关闭']]);
-		const node = E('div', { 'class': 'ts-page' }, [section(heading('导入分享链接'),
+		const node = E('form', { 'class': 'ts-page', 'autocomplete': 'off', 'submit': e => e.preventDefault?.() }, [section(heading('导入分享链接'),
 			field('link', '分享链接 · 仅浏览器解析', null, 'tsubasa://…', writable ? {
 				keydown: e => { if (e.key === 'Enter') { e.preventDefault?.(); importLink(); } }
 			} : null),
@@ -915,9 +971,14 @@ return view.extend({
 			if (pages[i] === libraryPage) return refreshLibrary();
 			if (pages[i] === corePage) return refreshCore();
 		}
-		['概览', '节点', '传输', 'OpenClash', '诊断', '节点库', '内核'].forEach((label, i) => tabButtons.push(button(label, () => select(i))));
+		const tabMeta = [
+			['概览', 'home'], ['节点', 'server'], ['传输', 'sliders'],
+			['OpenClash', 'layers'], ['诊断', 'activity'], ['节点库', 'list'], ['内核', 'pkg']
+		];
+		tabMeta.forEach(([label, ico], i) => tabButtons.push(button(label, () => select(i), '', ico)));
 		[0, 5, 1, 2, 3, 6, 4].forEach(i => tabs.append(tabButtons[i]));
-		panel.append(tabs, stale, feedback, ...pages, footer);
+		const body = E('div', { 'class': 'ts-body' }, [stale, feedback, ...pages, footer]);
+		panel.append(tabs, body);
 		select(0);
 		fill(initial);
 		display(initial);
@@ -932,20 +993,27 @@ return view.extend({
 				if (sequence === token) markStale();
 			}
 		}
-		const togglePoll = button('暂停自动刷新', () => {
+		const togglePollText = E('span', {}, text('暂停自动刷新'));
+		const togglePollIcon = E('span', { 'class': 'ts-ico' }, icon('pause', 14));
+		const togglePoll = E('button', { 'type': 'button', 'class': 'btn cbi-button', 'click': () => {
 			paused = !paused;
-			togglePoll.textContent = paused ? '恢复自动刷新' : '暂停自动刷新';
+			togglePollText.textContent = paused ? '恢复自动刷新' : '暂停自动刷新';
+			togglePollIcon.replaceChildren(icon(paused ? 'play' : 'pause', 14));
 			updateSyncClass();
 			if (!paused) return refresh();
-		});
+		} }, [togglePollIcon, togglePollText]);
 		poll.add(() => {
 			if (!paused && !document.hidden) return refresh();
 		}, 10);
 		return E('div', { 'id': 'tsubasa' }, [
-			E('link', { 'rel': 'stylesheet', 'href': L.resource('tsubasa/style.css') }),
+			E('link', { 'rel': 'stylesheet', 'href': L.resource('tsubasa/style.css') + '?v=0.5.3' }),
 			E('div', { 'class': 'ts-header' }, [
-				E('div', { 'class': 'ts-brand' }, [E('div', { 'class': 'ts-logo', 'aria-hidden': 'true' }), E('h2', {}, 'Tsubasa'), E('small', {}, text(writable ? 'YAMABIKO  /  SOCKS5   ·   0.5' : '只读模式'))]),
-				actions(sync, togglePoll, button('立即刷新', refresh))
+				E('div', { 'class': 'ts-brand' }, [
+					E('div', { 'class': 'ts-logo', 'aria-hidden': 'true' }, icon('plane', 20)),
+					E('h2', {}, text('Tsubasa')),
+					E('div', { 'class': 'ts-brand-meta' }, [appBadge, coreBadge])
+				]),
+				actions(sync, togglePoll, button('立即刷新', refresh, '', 'refresh'))
 			]), metrics, panel
 		]);
 	}

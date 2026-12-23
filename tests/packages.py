@@ -1,4 +1,5 @@
 import io
+import os
 import json
 from pathlib import Path
 import tarfile
@@ -6,9 +7,10 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build import APP_VERSION, CORE_RELEASES, DIST
+from build import APP_VERSION, ARCHES, CORE_RELEASES, DIST
 
-MANAGER = f'luci-app-tsubasa_{APP_VERSION}_x86_64.ipk'
+ARCH = os.environ.get('IPK_ARCH', 'x86_64')
+MANAGER = f'luci-app-tsubasa_{APP_VERSION}_{ARCH}.ipk'
 
 
 def unpack(data):
@@ -26,19 +28,23 @@ class Packages(unittest.TestCase):
             self.assertNotIn(b'\r', data)
             if script != 'control':
                 self.assertEqual(mode, 0o755)
-        self.assertIn(b'Architecture: x86_64', control['control'][1])
+        self.assertIn(f'Architecture: {ARCH}'.encode(), control['control'][1].splitlines())
         files = unpack(outer['data.tar.gz'][1])
         mode, exe = files[binary]
         self.assertEqual(mode, 0o755)
         self.assertEqual(exe[:6], b'\x7fELF\x02\x01')
-        self.assertEqual(exe[18:20], b'\x3e\x00')
+        self.assertEqual(int.from_bytes(exe[18:20], 'little'), 62 if ARCH == 'x86_64' else 183)
         return files
 
     def test_manifest(self):
         import hashlib
         manifest = (DIST / 'SHA256SUMS').read_bytes()
         self.assertNotIn(b'\r', manifest)
-        names = [MANAGER, *(f'yamabiko_{v}-1_x86_64.ipk' for v in CORE_RELEASES)]
+        arches = [ARCH] if manifest.count(b'luci-app-tsubasa_') == 1 else list(ARCHES)
+        names = []
+        for arch in arches:
+            names.append(f'luci-app-tsubasa_{APP_VERSION}_{arch}.ipk')
+            names.extend(f'yamabiko_{v}-1_{arch}.ipk' for v in CORE_RELEASES)
         expected = ''.join(f'{hashlib.sha256((DIST / n).read_bytes()).hexdigest()}  {n}\n' for n in names)
         self.assertEqual(manifest.decode('ascii'), expected)
 
@@ -65,7 +71,7 @@ class Packages(unittest.TestCase):
             self.check_core(ver)
 
     def check_core(self, ver):
-        files = self.check_ipk(f'yamabiko_{ver}-1_x86_64.ipk', 'usr/bin/yamabiko')
+        files = self.check_ipk(f'yamabiko_{ver}-1_{ARCH}.ipk', 'usr/bin/yamabiko')
         for doc in ('LICENSE', 'NOTICE', 'THIRD-PARTY-LICENSES.txt'):
             self.assertIn('usr/share/doc/yamabiko/' + doc, files)
 

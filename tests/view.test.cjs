@@ -510,9 +510,11 @@ test('Library: a stopped linked client may save but not start a node',async()=>{
 
 test('Core: one confirmation downloads pinned missing packages before install; no file picker or background requests',async()=>{
     let installed=false;
-    const v=await renderView({coreInfo:()=>({...cores,ready:!installed}),coreFetch:()=>({ok:true}),
+    const v=await renderView({coreInfo:()=>({...cores,architecture:'aarch64_cortex-a53',ready:!installed}),coreFetch:()=>({ok:true}),
         coreInstall:()=>{installed=true;return {ok:true}}});
     await v.click('内核');
+    assert.match(v.text(),/OpenWrt · aarch64_cortex-a53/);
+    assert.doesNotMatch(v.text(),/x86_64/);
     assert(!v.fields['ts-ipks']);
     v.click('一键升级');
     v.click('取消');
