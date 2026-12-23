@@ -159,7 +159,7 @@ ubus call tsubasa status
 
 Python 3.10+、Go 1.22+、curl。首次安装示例使用本地版本 `0.5.3-1`，Release 请替换为实际文件名。无需 SDK、WSL、npm 或第三方 Python 包。`build.py app` 只构建管理包，`build.py core` 只打包已缓存核心，`--download` 明确允许下载缺失的固定版本。构建会更新当前版本的 `dist/SHA256SUMS`，并核对 [yamabiko 上游归档](https://github.com/AFK-in-RL/yamabiko/releases/tag/v1.0.0-rc.2.5) 的 SHA256，核心包内含 PolyForm Noncommercial 1.0.0、NOTICE 和第三方许可。
 
-默认构建 `x86_64`。可用 `python build.py all --arch aarch64_cortex-a53 --download` 构建单一 ARM64 目标，或 `python build.py all --arch all --download` 一次构建所有架构。`all` 将本次打包的核心摘要写入管理包；单独构建 `app` 时使用 `backend/core_pins.json` 的固定摘要。测试其他架构时设置环境变量 `IPK_ARCH`，Go 测试加 `-ldflags="-X main.packageArch=对应架构"`。
+默认构建 `x86_64`。可用 `python build.py all --arch aarch64_cortex-a53 --download` 构建单一 ARM64 目标，或 `python build.py all --arch all --download` 一次构建所有架构。`all` 将本次打包的核心摘要写入管理包；单独构建 `app` 时使用 `backend/core_pins.json` 的固定摘要。测试其他架构时设置环境变量 `IPK_ARCH`，Go 测试加 `-ldflags="-X luci-app-tsubasa/backend.packageArch=对应架构"`。
 
 ```powershell
 python build.py --download
