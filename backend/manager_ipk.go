@@ -57,7 +57,7 @@ func managerIPK(path, version string) bool {
 }
 
 func managerMetadata(metadata, version string) bool {
-	required := map[string]string{"package": "luci-app-tsubasa", "version": version, "architecture": "x86_64"}
+	required := map[string]string{"package": "luci-app-tsubasa", "version": version, "architecture": packageArch}
 	seen := make(map[string]bool)
 	for _, line := range strings.Split(strings.TrimSuffix(metadata, "\n"), "\n") {
 		key, value, ok := strings.Cut(line, ": ")

@@ -1,14 +1,18 @@
-# luci-yamabiko · luci-app-tsubasa 0.5.1
+# luci-yamabiko · luci-app-tsubasa 0.5.3
 
 [下载最新 LuCI 管理包](https://github.com/hurried9326/luci-yamabiko/releases/latest) · [所有 yamabiko IPK 和历史版本](https://github.com/hurried9326/luci-yamabiko/releases) · [Actions](https://github.com/hurried9326/luci-yamabiko/actions/workflows/release.yml)
 
 保留原软件包名 `luci-app-tsubasa`、`tsubasa` 服务和 UCI 路径，可在旧版基础上升级。**310.29 与 301.01、300.x 及旧 rc 服务端不互通**，请按服务端代际选择客户端。自动更新管理面板不会切换 yamabiko。
 
+### 选择安装包
+
+先在路由器运行 `opkg print-architecture`，按输出选择**完全匹配**的后缀：`x86_64`、`aarch64_generic`、`aarch64_cortex-a53`、`aarch64_cortex-a72` 或 `aarch64_cortex-a76`。LuCI 管理包和 yamabiko 核心必须选同一架构。`uname -m` 只显示 `aarch64` 时不能据此判断 opkg 后缀；不要改名或强制安装。ARM64 尚未实机验收。上游没有 Linux ARMv7 归档，本次不支持 32 位 ARM。
+
 ### 构建和发布
 
-- 分支 push 自动测试并构建 LuCI IPK（Actions artifact）。main 另按 `luci-v0.5.1-N` 发布带递增 opkg 修订号的管理包，设置为 Latest。正式安装请用 Release，不要用本地测试修订号的 artifact。
+- 分支 push 按架构自动测试并构建 LuCI 和 yamabiko IPK（Actions artifact）。main 另按 `luci-v0.5.3-N` 发布带递增 opkg 修订号的管理包，设置为 Latest。正式安装请用 Release，不要用本地测试修订号的 artifact。
 - 只构建不发版：在本次推送的最后一条提交消息中加入 `[skip release]`。仅跳过本次 push 的发布任务，不影响定时检查或手动运行。
-- 每 6 小时检查 [AFK-in-RL/yamabiko 最新稳定版](https://github.com/AFK-in-RL/yamabiko/releases/latest)，也可手动运行工作流。只接受规范版本号的 Linux amd64 归档，校验 GitHub API 的 SHA256 后打包，不执行上游二进制。首次发布补齐旧版；新版本独立发布到 `yamabiko-v<版本>`，不替换已有同名 Release。新管理包内置所有已发布核心 IPK 的校验值。定时检查无变化不发版。
+- 每 6 小时检查 [AFK-in-RL/yamabiko 最新稳定版](https://github.com/AFK-in-RL/yamabiko/releases/latest)，也可手动运行工作流。只接受规范版本号的 Linux amd64 和 arm64 归档，校验 GitHub API 的 SHA256 后打包，不执行上游二进制。已有核心 Release 只追加缺少的架构包，不覆盖旧包；新版本独立发布到 `yamabiko-v<版本>`。管理包仅使用本架构已发布核心 IPK 的校验值。定时检查无变化不发版。
 - 只需仓库自带的 `GITHUB_TOKEN`（发布任务 `contents: write`），无需 SSH 私钥、路由器凭据或第三方 token。上游遵循 PolyForm Noncommercial 1.0.0，IPK 随附 LICENSE、NOTICE 和第三方声明。构建成功不等于新协议或参数已实机兼容。
 
 ### 更新 LuCI 管理包
@@ -24,7 +28,7 @@
 ```
 
 
-面向 iStoreOS / OpenWrt 24.10、x86_64、opkg 的防回环测试版。LuCI 管理一个 yamabiko 客户端，SOCKS5 只绑定 `127.0.0.1`。独立模式不需要 OpenClash 或 Ruby。此前版本的软路由隔离结果不代表新防火墙逻辑已经实机验收。请先在隔离设备测试；从已联动的旧版升级前，先切回其他节点、解除旧联动、重启 OpenClash 并停止客户端。
+面向 iStoreOS / OpenWrt 24.10、x86_64 / ARM64、opkg 的防回环测试版。LuCI 管理一个 yamabiko 客户端，SOCKS5 只绑定 `127.0.0.1`。独立模式不需要 OpenClash 或 Ruby。此前版本的软路由隔离结果不代表新防火墙逻辑已经实机验收。请先在隔离设备测试；从已联动的旧版升级前，先切回其他节点、解除旧联动、重启 OpenClash 并停止客户端。
 
 ## 节点选择、混合订阅与在线内核升级
 
@@ -44,7 +48,7 @@
 1. 设备端 `/etc/tsubasa/core-source` 单行目录地址（管理员维护，不由浏览器写入）。
 2. 发布者已将所需核心包发布到同一目录时，可用 `python build.py app --core-url https://downloads.example.org/tsubasa` 将该目录内置到管理包，示例域名须替换为实际发布地址。
 3. 未指定目录时，从现有 `/etc/opkg.conf`、`/etc/opkg/*.conf` 的 HTTPS 源及本机 `/var/opkg-lists/` 索引中按原文件名匹配。必要时由管理员更新软件列表，插件不自动执行 `opkg update`。
-4. 本机未匹配的包从 `https://github.com/hurried9326/luci-yamabiko/releases/download/yamabiko-v<版本>/yamabiko_<版本>-1_x86_64.ipk` 获取。
+4. 本机未匹配的包从 `https://github.com/hurried9326/luci-yamabiko/releases/download/yamabiko-v<版本>/yamabiko_<版本>-1_<架构>.ipk` 获取。
 
 ### 节点库
 
@@ -103,13 +107,15 @@ python tools/link_check.py wrt --parent "节点选择"
 
 ## 安装与首次使用
 
-将 `dist` 中当前管理包、配套核心 IPK 和 `SHA256SUMS` 放入测试设备的 `/tmp`，首次只安装其中一个核心。执行以下命令会安装软件、创建 `tsubasa` 服务账户并重新加载 rpcd，可能需要重新登录 LuCI；不会重启路由器或 OpenClash。
+从 Release 下载同架构的管理包和一个与服务端兼容的核心以及各自的 `.ipk.sha256` 文件，放到设备的 `/tmp`，分别用 `sha256sum -c 文件名.ipk.sha256` 校验后再安装。
+
+下面是 **x86_64 本地单架构构建**示例，将 `dist` 中本次构建的全部文件（含 `SHA256SUMS`）放入测试设备的 `/tmp`，首次只安装其中一个核心。执行以下命令会安装软件、创建 `tsubasa` 服务账户并重新加载 rpcd，可能需要重新登录 LuCI；不会重启路由器或 OpenClash。
 
 ```sh
 cd /tmp
 sha256sum -c SHA256SUMS && \
 opkg install ./yamabiko_1.0.0-rc.2.5-1_x86_64.ipk && \
-opkg install ./luci-app-tsubasa_0.5.1-1_x86_64.ipk
+opkg install ./luci-app-tsubasa_0.5.3-1_x86_64.ipk
 yamabiko -version
 ubus -v list tsubasa
 ubus call tsubasa status
@@ -151,7 +157,9 @@ ubus call tsubasa status
 
 ## 本地构建与复测
 
-Python 3.10+、Go 1.22+、curl。首次安装示例使用本地版本 `0.5.1-1`，Release 请替换为实际文件名。无需 SDK、WSL、npm 或第三方 Python 包。`build.py app` 只构建管理包，`build.py core` 只打包已缓存核心，`--download` 明确允许下载缺失的固定版本。构建会更新当前版本的 `dist/SHA256SUMS`，并核对 [yamabiko 上游归档](https://github.com/AFK-in-RL/yamabiko/releases/tag/v1.0.0-rc.2.5) 的 SHA256，核心包内含 PolyForm Noncommercial 1.0.0、NOTICE 和第三方许可。
+Python 3.10+、Go 1.22+、curl。首次安装示例使用本地版本 `0.5.3-1`，Release 请替换为实际文件名。无需 SDK、WSL、npm 或第三方 Python 包。`build.py app` 只构建管理包，`build.py core` 只打包已缓存核心，`--download` 明确允许下载缺失的固定版本。构建会更新当前版本的 `dist/SHA256SUMS`，并核对 [yamabiko 上游归档](https://github.com/AFK-in-RL/yamabiko/releases/tag/v1.0.0-rc.2.5) 的 SHA256，核心包内含 PolyForm Noncommercial 1.0.0、NOTICE 和第三方许可。
+
+默认构建 `x86_64`。可用 `python build.py all --arch aarch64_cortex-a53 --download` 构建单一 ARM64 目标，或 `python build.py all --arch all --download` 一次构建所有架构。`all` 将本次打包的核心摘要写入管理包；单独构建 `app` 时使用 `backend/core_pins.json` 的固定摘要。测试其他架构时设置环境变量 `IPK_ARCH`，Go 测试加 `-ldflags="-X main.packageArch=对应架构"`。
 
 ```powershell
 python build.py --download

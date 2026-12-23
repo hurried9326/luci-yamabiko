@@ -11,7 +11,7 @@ import (
 )
 
 func TestBuiltManagerIdentity(t *testing.T) {
-	path := filepath.Join("..", "dist", "luci-app-tsubasa_"+appVersion+"_x86_64.ipk")
+	path := filepath.Join("..", "dist", "luci-app-tsubasa_"+appVersion+"_"+packageArch+".ipk")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		if os.Getenv("REQUIRE_BUILT_MANAGER") == "1" {
 			t.Fatal(err)
@@ -28,11 +28,11 @@ func TestBuiltManagerIdentity(t *testing.T) {
 
 func TestManagerMetadata(t *testing.T) {
 	const version = "0.5.1-17"
-	const valid = "Package: luci-app-tsubasa\nVersion: 0.5.1-17\nArchitecture: x86_64\nDescription: LuCI manager\n"
+	valid := "Package: luci-app-tsubasa\nVersion: 0.5.1-17\nArchitecture: " + packageArch + "\nDescription: LuCI manager\n"
 	if !managerMetadata(valid, version) {
 		t.Fatal("valid control rejected")
 	}
-	for _, bad := range []string{"", valid + "Version: 0.5.1-17\n", valid + "package: other\n", strings.Replace(valid, "x86_64", "arm64", 1), strings.Replace(valid, "luci-app-tsubasa", "other", 1), strings.Replace(valid, "Version: "+version+"\n", "", 1)} {
+	for _, bad := range []string{"", valid + "Version: 0.5.1-17\n", valid + "package: other\n", strings.Replace(valid, packageArch, "arm64", 1), strings.Replace(valid, "luci-app-tsubasa", "other", 1), strings.Replace(valid, "Version: "+version+"\n", "", 1)} {
 		if managerMetadata(bad, version) {
 			t.Fatalf("invalid metadata accepted: %q", bad)
 		}

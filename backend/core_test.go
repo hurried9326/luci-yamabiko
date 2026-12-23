@@ -11,7 +11,7 @@ import (
 )
 
 func TestCoreTargets(t *testing.T) {
-	if !compatible("1.0.0-rc.2.5") || !compatible("301.01") || coreTarget(supported) != "" || coreTarget(core310) != "" || coreTarget(core301) != "" {
+	if !compatible("1.0.0-rc.2.5") || !compatible("301.01") || coreTarget(supported) != "" || coreTarget(core310) != "310.34" || coreTarget(core301) != "" {
 		t.Fatal("unexpected target selection")
 	}
 	for _, s := range []string{"", "unknown", "301.1", "301.01-1", "301.01\n", "--force-overwrite", "../x.ipk"} {
@@ -37,8 +37,8 @@ func TestCoreRegistration(t *testing.T) {
 }
 
 func TestCoreArgs(t *testing.T) {
-	old := filepath.Join("private", "yamabiko_1.0.0-rc.2.5-1_x86_64.ipk")
-	newer := filepath.Join("private", "yamabiko_301.01-1_x86_64.ipk")
+	old := filepath.Join("private", "yamabiko_1.0.0-rc.2.5-1_"+packageArch+".ipk")
+	newer := filepath.Join("private", "yamabiko_301.01-1_"+packageArch+".ipk")
 	for _, tc := range []struct {
 		version string
 		step    coreStep

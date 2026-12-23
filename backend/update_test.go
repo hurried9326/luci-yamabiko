@@ -20,14 +20,14 @@ func TestAppVersions(t *testing.T) {
 	}
 }
 func TestAppReleasePolicy(t *testing.T) {
-	name := "luci-app-tsubasa_0.5.0-20_x86_64.ipk"
+	name := "luci-app-tsubasa_0.5.0-20_" + packageArch + ".ipk"
 	sha := strings.Repeat("a", 64)
 	good := `{"tag_name":"luci-v0.5.0-20","draft":false,"prerelease":false,"assets":[{"name":"` + name + `","state":"uploaded","size":3000,"browser_download_url":"` + releaseBase + `luci-v0.5.0-20/` + name + `","digest":"sha256:` + sha + `"}]}`
 	r, err := parseRelease([]byte(good))
 	if err != nil || r.digest != sha || r.filename != name || r.version != "0.5.0-20" {
 		t.Fatal(r, err)
 	}
-	for _, x := range [][2]string{{"false", "true"}, {"prerelease\":false", "prerelease\":true"}, {repo, "other/repo"}, {"3000", "99999999"}, {sha, "bad"}, {"x86_64", "arm64"}, {"uploaded", "pending"}, {"luci-v", "yamabiko-v"}} {
+	for _, x := range [][2]string{{"false", "true"}, {"prerelease\":false", "prerelease\":true"}, {repo, "other/repo"}, {"3000", "99999999"}, {sha, "bad"}, {packageArch, "arm64"}, {"uploaded", "pending"}, {"luci-v", "yamabiko-v"}} {
 		if _, err := parseRelease([]byte(strings.Replace(good, x[0], x[1], 1))); err == nil {
 			t.Fatal("accepted invalid asset", x)
 		}

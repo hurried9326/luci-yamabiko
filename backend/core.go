@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -26,30 +27,35 @@ type corePackage struct {
 	digest  string
 }
 
-// These are the complete, reproducible IPKs, not the upstream release tarballs.
-const (
-	coreRCIPKSHA256  = "a4029f99375b84af4f4f735a34d841188b6ea968bbf5334a5045cb840b0525a0"
-	core301IPKSHA256 = "be3813fabf8eb4da49bd1903969ac9eb4028d4d0554ef3670789424ea55face6"
-)
+// build.py passes the exact opkg profile; GOARCH alone cannot distinguish ARM boards.
+var packageArch string
+var releasePins string // published digests (or the IPKs just built by build.py all)
 
-var releasePins string // ordered, immutable release asset digests injected at build time
-var corePackages = []corePackage{
-	{supported, coreRCIPKSHA256},
-	{core301, core301IPKSHA256},
-	{core310, "7babde42aa6cb784a499ae36b9420672d56f71170e0a15ad4f44a1cf65bb78fe"},
-}
+// Standalone builds without upstream archives use the checked-in IPK digests.
+//
+//go:embed core_pins.json
+var defaultPins []byte
+var corePackages []corePackage
 
 func (p corePackage) filename() string {
-	return "yamabiko_" + p.version + "-1_x86_64.ipk"
+	return "yamabiko_" + p.version + "-1_" + packageArch + ".ipk"
 }
 
 func init() {
-	if releasePins == "" {
-		return
+	if packageArch == "" {
+		packageArch = map[string]string{"amd64": "x86_64", "arm64": "aarch64_generic"}[runtime.GOARCH]
+	}
+	var catalogs map[string][]string
+	if json.Unmarshal(defaultPins, &catalogs) != nil || len(catalogs[packageArch]) == 0 {
+		panic("missing package architecture catalog")
+	}
+	entries := catalogs[packageArch]
+	if releasePins != "" {
+		entries = strings.Split(releasePins, ",")
 	}
 	valid := regexp.MustCompile(`^(?:1\.0\.0-rc\.2\.5|[0-9]{1,6}(?:\.[0-9]{1,6}){1,3}):[a-f0-9]{64}$`)
 	var pins []corePackage
-	for _, entry := range strings.Split(releasePins, ",") {
+	for _, entry := range entries {
 		if !valid.MatchString(entry) {
 			panic("invalid build catalog")
 		}
@@ -108,13 +114,8 @@ func checkCorePackage(p corePackage, source, dir string) bool {
 	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > coreLimit {
 		return false
 	}
-	flags := os.O_RDONLY
-	if runtime.GOOS == "linux" {
-		// Linux x86_64 O_NOFOLLOW | O_NONBLOCK | O_NOCTTY: a replacement
-		// symlink or FIFO between Lstat and Open must not redirect or hang us.
-		flags |= 0x20000 | 0x800 | 0x100
-	}
-	in, err := os.OpenFile(path, flags, 0)
+	// Use the target's Linux flag values, which differ between amd64 and arm64.
+	in, err := os.OpenFile(path, os.O_RDONLY|coreOpenFlags, 0)
 	if err != nil {
 		return false
 	}

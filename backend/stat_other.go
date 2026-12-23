@@ -7,6 +7,8 @@ import (
 	"os"
 )
 
+const coreOpenFlags = 0
+
 func fileStamp(path string) (string, bool) {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {

@@ -56,7 +56,7 @@ func status() response {
 	libGen, nodeCount, libErr := cachedLibrarySummary(statusCacheDir, privateDir)
 	r := response{
 		"config": c.Settings, "revision": c.Revision, "previous": c.Previous != "", "credential": validPassword(c.password()),
-		"version": v, "supported": supported, "compatible": compatible(v), "libraryGeneration": libGen, "libraryError": libErr, "nodeCount": nodeCount, "running": id > 0, "registered": registered, "procd": procErr == nil,
+		"appVersion": appVersion, "version": v, "supported": supported, "compatible": compatible(v), "libraryGeneration": libGen, "libraryError": libErr, "nodeCount": nodeCount, "running": id > 0, "registered": registered, "procd": procErr == nil,
 		"instance": instanceID(id), "process": processCounters(id), "port": port, "socks": socksReady(port), "pending": id > 0 && string(active) != c.Revision,
 		"events": string(log), "openclash": oc == nil, "boot": boot, "linked": linked, "linkMessage": message,
 	}
@@ -194,6 +194,7 @@ func call(method string, input io.Reader) (response, error) {
 	if method == "coreInfo" {
 		r := coreInfo(req.Target)
 		r["appVersion"] = appVersion
+		r["architecture"] = packageArch
 		r["lastUpdate"] = lastUpdate()
 		cron, _ := os.ReadFile("/etc/crontabs/root")
 		r["auto"] = strings.Contains("\n"+string(cron)+"\n", "\n23 4 * * * [ -x "+manager+" ] && "+manager+" auto-update\n")

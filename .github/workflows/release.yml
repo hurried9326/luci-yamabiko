@@ -10,9 +10,11 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    outputs:
+      architectures: ${{ steps.targets.outputs.architectures }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,24 +26,46 @@ jobs:
       - run: go test -count=1 ./backend && go vet ./backend
       - run: node --test tests/view.test.cjs
       - run: python3 tests/release_test.py
-      - if: github.event_name != 'schedule'
-        run: |
-          python3 build.py app
-          python3 tests/packages.py Packages.test_manager
-          REQUIRE_BUILT_MANAGER=1 go test -count=1 -run '^TestBuiltManagerIdentity$' ./backend
-      - if: github.event_name != 'schedule'
-        uses: actions/upload-artifact@v4
+      - id: targets
+        run: python3 -c 'import build,json; print("architectures=" + json.dumps(list(build.ARCHES)))' >> "$GITHUB_OUTPUT"
+  build:
+    needs: test
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.test.outputs.architectures) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      IPK_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
         with:
-          name: luci-x86_64-${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Build manager and pinned cores; verify ELF, opkg metadata and updater
+        run: |
+          python3 build.py all --arch "$IPK_ARCH" --download
+          python3 tests/packages.py
+          REQUIRE_BUILT_MANAGER=1 go test -count=1 -ldflags="-X main.packageArch=$IPK_ARCH" ./backend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luci-${{ matrix.arch }}-${{ github.sha }}
           path: dist/
           if-no-files-found: error
   publish:
     if: >-
+      needs.test.result == 'success' && !cancelled() &&
+      (needs.build.result == 'success' || (github.event_name == 'schedule' && needs.build.result == 'skipped')) &&
       github.repository == 'hurried9326/luci-yamabiko' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip release]'))
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     concurrency:
       group: publish-luci-yamabiko
       cancel-in-progress: false
@@ -55,7 +79,7 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
-      - name: Publish missing core IPKs and the versioned LuCI manager
+      - name: Publish missing core IPKs and one multi-architecture LuCI release
         run: python3 tools/publish.py
         env:
           GH_TOKEN: ${{ github.token }}
