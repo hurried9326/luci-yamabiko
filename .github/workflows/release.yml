@@ -47,11 +47,13 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
-      - name: Build manager and pinned cores; verify ELF, opkg metadata and updater
-        run: |
-          python3 build.py all --arch "$IPK_ARCH" --download
-          python3 tests/packages.py
-          REQUIRE_BUILT_MANAGER=1 go test -count=1 -ldflags="-X main.packageArch=$IPK_ARCH" ./backend
+      - name: Build manager and pinned cores
+        run: python3 build.py all --arch "$IPK_ARCH" --download
+      - name: Verify ELF, opkg metadata and checksums
+        run: python3 tests/packages.py
+      - name: Test updater against this opkg profile
+        # go test links the backend under its import path, not the executable's main package.
+        run: REQUIRE_BUILT_MANAGER=1 go test -count=1 -ldflags="-X $(go list ./backend).packageArch=$IPK_ARCH" ./backend
       - uses: actions/upload-artifact@v4
         with:
           name: luci-${{ matrix.arch }}-${{ github.sha }}

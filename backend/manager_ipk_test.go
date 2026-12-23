@@ -11,6 +11,9 @@ import (
 )
 
 func TestBuiltManagerIdentity(t *testing.T) {
+	if expected := os.Getenv("IPK_ARCH"); expected != "" && expected != packageArch {
+		t.Fatalf("testing %s packages, expected %s", packageArch, expected)
+	}
 	path := filepath.Join("..", "dist", "luci-app-tsubasa_"+appVersion+"_"+packageArch+".ipk")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		if os.Getenv("REQUIRE_BUILT_MANAGER") == "1" {
